@@ -19,6 +19,8 @@ services:
         value: lynx129
       - key: GOOGLE_SHEETS
         value: Deals=1fU8fts974nD-sZLOcciR24qf5obr92VoP0VZvRl82yI,Metrics=1_WL8d45ZtgK6mcX_duG67YruN1J5d2V_NOPRR1j4ef8
+      - key: TON_EXECUTION
+        value: agent   # 'owner' = non-custodial: the owner signs in their own wallet
       - key: TELEGRAM_BOT_TOKEN
         sync: false
       - key: AGENT_WALLET_MNEMONIC

@@ -46,6 +46,8 @@ Everything in the video is real: screenshots from the official Even Hub simulato
 | **Policy, not prompts** | Replies to known contacts, transfers ≤ 10 GRAM to a verified address and small calendar edits run on their own, after an undo window. Bigger, newer or riskier actions ask. Unknown agents are denied. Daily cap. Rules editable from Telegram (`/setrule`). |
 | **Outgoing-payment anti-scam** | Before money leaves, Restu checks the address against the recipient's **Telegram wallet card** (`getChat().ton_wallet_card`, Bot API 10.4), flags first-time addresses, **look-alike (poisoned) addresses**, unusual amounts and night-time requests. A high-risk payment is *held*: it cannot be approved with a tap; the one-tap fix pays their verified wallet-card address instead. |
 | **Intents bound to what you saw** | Approving sends back an HMAC intent tied to the exact payload version, single-use, 5-minute TTL. An agent cannot swap the amount or recipient after the card was shown. A spoken correction can change the amount or text, never the address. |
+| **On-chain reputation** | Every destination is looked up on tonapi (TON testnet): an address flagged as a scam is held; a never-used account is noted on the card. Fails open, so a slow API never blocks a decision. |
+| **Non-custodial mode** (`TON_EXECUTION=owner`) | Restu holds no wallet: after the tap on G2, the owner gets a Telegram button that opens their own wallet (Tonkeeper) with the transfer prefilled, signs there, and Restu confirms the exact amount + comment on-chain. The organizers confirmed "tap on G2, then sign in the wallet" counts as a one-tap confirm. |
 | **Two-person rule** | Transfers above `cosignOver` (default 1 GRAM) need a second human after the wearer: the co-signer gets a Telegram card (Co-sign / Refuse), bound to the payload version. `/cosigner @user`. |
 | **Agent budgets + scam blocklist** | Each agent has a daily GRAM budget (`/setbudget invoice-agent 5`); over budget the policy asks. Addresses reported with `/block` are always held. |
 | **Nod to approve** (experimental, opt-in) | With the toggle on, the G2 IMU streams and a head nod approves a normal card like a tap; held payments never approve this way, and the undo window still applies. |
@@ -98,7 +100,7 @@ Requirements: Node 22.13+.
 cd server
 npm install
 cp .env.example .env         # DEMO_MODE=1 works with no keys at all
-npm test                     # 28 tests: policy, scam checks, intents, queue, co-sign, budgets, blocklist, pairing, ASK, ICS
+npm test                     # 31 tests: policy, scam checks, intents, queue, co-sign, budgets, blocklist, pairing, ASK, ICS
 npm run eval                 # anti-scam evaluation → docs/scam-eval.md
 npm start                    # http://localhost:8787
 
@@ -138,7 +140,7 @@ curl -X POST localhost:8787/v1/requests -H "authorization: Bearer <agent key>" -
 
 ## Safety and the hackathon rules
 
-- **Testnet only.** The TON executor is hard-wired to the testnet endpoint; the agent wallet is a testnet wallet. No user funds are held; Restu never touches your own wallet.
+- **Testnet only.** The TON executor is hard-wired to the testnet endpoint; the agent wallet is a testnet wallet. No user funds are held. In non-custodial mode Restu holds no wallet at all: the owner signs in their own wallet.
 - No API keys in the glasses app; speech-to-text and Claude run server-side. The `.ehpk` contains only the renderer.
 - A voice correction cannot change a payment address; held payments cannot be approved by tap.
 - Without Claude, an STT key or Google credentials, every part still works with deterministic fallbacks.
