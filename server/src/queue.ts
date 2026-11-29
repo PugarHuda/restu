@@ -16,6 +16,8 @@ export interface QueueDeps {
   // Refreshes a contact from Telegram (ton_wallet_card) when possible.
   lookupContact: (username: string) => Promise<Contact | null>
   onChange?: (r: ApprovalRequest, event: string) => void
+  // On-chain address reputation (tonapi); optional, fails open.
+  reputation?: (address: string) => Promise<{ scam: boolean; status: string } | null>
   now?: () => number
   hour?: () => number
 }
@@ -60,6 +62,7 @@ export function createQueue(d: QueueDeps) {
         paidBefore: contact ? d.db.paidTo(contact.username) : [],
         hour: hour(),
         blocklist: JSON.parse(d.db.get('blocklist') ?? '[]'),
+        reputation: d.reputation ? await d.reputation(p.address) : null,
       })
     }
     if (r.kind === 'telegram_message') {

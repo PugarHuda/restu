@@ -258,6 +258,13 @@ export function createTelegram(d: TelegramDeps) {
     },
     stop() { running = false },
 
+    // A message with one URL button to the owner (e.g. "Sign in wallet").
+    async toOwner(text: string, url?: string, label = 'Sign in wallet') {
+      const owner = ownerChat()
+      if (!owner) throw new Error('no owner paired')
+      await send(owner, text, url ? { reply_markup: { inline_keyboard: [[{ text: label, url }]] } } : {})
+    },
+
     // Owner-facing mirror of the queue (fallback when the glasses are off).
     async notify(r: ApprovalRequest, event: string) {
       const owner = ownerChat()

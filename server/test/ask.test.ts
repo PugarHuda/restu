@@ -75,3 +75,12 @@ test('retry429 backs off on rate limits and rethrows other errors', async () => 
   assert.equal(calls, 3)
   await assert.rejects(retry429(async () => { throw new Error('boom') }, 5, 1), /boom/)
 })
+
+test('owner-sign links carry the exact amount and a matching comment', async () => {
+  const { transferLinks } = await import('../src/ownersign.ts')
+  const l = transferLinks({ to: 'omar', address: 'EQabc', amount: 1.5 }, 'r1')
+  assert.equal(l.nano, '1500000000')
+  assert.equal(l.comment, 'restu-r1')
+  assert.equal(l.tonkeeper, 'https://app.tonkeeper.com/transfer/EQabc?amount=1500000000&text=restu-r1')
+  assert.ok(l.ton.startsWith('ton://transfer/EQabc?amount=1500000000'))
+})

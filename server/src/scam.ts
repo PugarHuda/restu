@@ -9,6 +9,7 @@ export interface TransferCheckInput {
   paidBefore: { address: string; amount: number }[] // past transfers to this contact
   hour: number                                      // wearer's local hour, 0-23
   blocklist?: string[]                              // addresses the owner reported as scams
+  reputation?: { scam: boolean; status: string } | null // on-chain reputation (tonapi), null if unknown
 }
 
 // Same account regardless of friendly-format flags (bounceable, testnet, url-safe).
@@ -50,6 +51,13 @@ export function checkTransfer(i: TransferCheckInput): Finding[] {
 
   if ((i.blocklist ?? []).some(b => sameAddress(b, i.address))) {
     out.push({ code: 'BLOCKLISTED', severity: 'high', message: 'Address is on your scam blocklist' })
+  }
+
+  if (i.reputation?.scam) {
+    out.push({ code: 'SCAM_FLAGGED', severity: 'high', message: 'Flagged as scam on-chain (tonapi)' })
+  }
+  if (i.reputation && i.reputation.status !== 'active') {
+    out.push({ code: 'UNUSED_ACCOUNT', severity: 'low', message: 'Address has never been used on-chain' })
   }
 
   if (!i.contact) {

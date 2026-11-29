@@ -204,3 +204,18 @@ test('blocklist: a reported address is held even when it is the wallet card', as
   assert.equal(r.verdict, 'hold')
   assert.ok(r.findings.some(f => f.code === 'BLOCKLISTED'))
 })
+
+test('on-chain reputation: a scam-flagged address is held; an unused one is only noted', async () => {
+  const flagged = checkTransfer({ address: OMAR_CARD, amount: 1, contact: omar, paidBefore: [], hour: 12, reputation: { scam: true, status: 'active' } })
+  assert.ok(flagged.some(f => f.code === 'SCAM_FLAGGED' && f.severity === 'high'))
+  const unused = checkTransfer({ address: OMAR_CARD, amount: 1, contact: omar, paidBefore: [], hour: 12, reputation: { scam: false, status: 'nonexist' } })
+  assert.deepEqual(unused.map(f => `${f.code}:${f.severity}`), ['UNUSED_ACCOUNT:low'])
+})
+
+test('queue uses the reputation lookup when one is configured', async () => {
+  const db = openDb()
+  db.saveContact(omar)
+  const q = createQueue({ db, secret: 'k', lookupContact: async u => db.getContact(u), executors: {}, reputation: async () => ({ scam: true, status: 'active' }) })
+  const r = await q.submit({ agentId: 'invoice-agent', kind: 'ton_transfer', title: 'x', payload: { to: 'omar', address: OMAR_CARD, amount: 1 } })
+  assert.equal(r.verdict, 'hold')
+})

@@ -13,6 +13,8 @@ import { createLlm } from './llm.ts'
 import { createStt } from './stt.ts'
 import { createHttp } from './http.ts'
 import { seedAcme } from './demo.ts'
+import { createReputation } from './reputation.ts'
+import { createOwnerSigner } from './ownersign.ts'
 import type { TelegramMessagePayload } from './types.ts'
 
 if (existsSync('.env')) process.loadEnvFile('.env')
@@ -54,7 +56,19 @@ const tg = env.TELEGRAM_BOT_TOKEN ? createTelegram({
 
 const executors: Partial<Record<string, Executor>> = {}
 if (tg) executors.telegram_message = r => tg.sendApproved(r)
-if (env.AGENT_WALLET_MNEMONIC) {
+if (env.TON_EXECUTION === 'owner' && tg) {
+  // Non-custodial: the owner signs every transfer in their own wallet.
+  const signer = createOwnerSigner({
+    askOwner: (text, url) => tg.toOwner(text, url),
+    onConfirmed: (id, detail) => {
+      db.audit('signed-onchain', id, null, detail)
+      tg.toOwner(`✅ ${detail}`).catch(() => {})
+    },
+    apiKey: env.TONCENTER_API_KEY,
+  })
+  executors.ton_transfer = r => signer.send(r)
+  console.log('[ton] non-custodial: owner signs in their own wallet')
+} else if (env.AGENT_WALLET_MNEMONIC) {
   const ton = await createTonSender(env.AGENT_WALLET_MNEMONIC, env.TONCENTER_API_KEY)
   executors.ton_transfer = r => ton.send(r)
   console.log(`[ton] agent wallet ${ton.address} · balance ${await ton.balance().catch(() => '?')} GRAM (testnet)`)
@@ -63,6 +77,7 @@ if (env.AGENT_WALLET_MNEMONIC) {
 const queue = createQueue({
   db, secret, executors,
   lookupContact: async u => (tg ? tg.lookupContact(u) : db.getContact(u)),
+  reputation: env.REPUTATION === 'off' ? undefined : createReputation(),
   onChange: (r, event) => { tg?.notify(r, event).catch(e => console.error('[telegram] notify:', e.message)) },
 })
 
