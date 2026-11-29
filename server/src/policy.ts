@@ -13,6 +13,7 @@ export interface PolicyInput {
   spentToday: number          // GRAM already sent today (all agents)
   agentSpentToday?: number    // GRAM this agent already moved today
   recipientKnown: boolean     // telegram: we have talked to this person before
+  agentDenials?: { denied: number; decided: number } // wearer decisions on this agent, last 7 days
 }
 
 export interface PolicyResult {
@@ -36,6 +37,21 @@ export function evaluate(i: PolicyInput, rules: Rules): PolicyResult {
   // Anything a scam check flags as high is held: the wearer sees it in red and
   // cannot approve the original with a single tap.
   if (high.length) return { verdict: 'hold', risk, reasons }
+
+  const res = evaluateKind(i, rules, risk, reasons, medium.length)
+  // Agent reputation: an agent the wearer keeps saying no to loses its auto-approvals.
+  if (res.verdict === 'auto' && distrusted(i.agentDenials)) {
+    return { verdict: 'ask', risk: 'medium', reasons: [...res.reasons, 'You often deny this agent'] }
+  }
+  return res
+}
+
+export function distrusted(d?: { denied: number; decided: number }) {
+  return Boolean(d && d.denied >= 3 && d.denied / d.decided > 0.5)
+}
+
+function evaluateKind(i: PolicyInput, rules: Rules, risk: Risk, reasons: string[], mediumCount: number): PolicyResult {
+  const medium = { length: mediumCount }
 
   switch (i.kind) {
     case 'ton_transfer': {

@@ -219,3 +219,24 @@ test('queue uses the reputation lookup when one is configured', async () => {
   const r = await q.submit({ agentId: 'invoice-agent', kind: 'ton_transfer', title: 'x', payload: { to: 'omar', address: OMAR_CARD, amount: 1 } })
   assert.equal(r.verdict, 'hold')
 })
+
+test('agent reputation: an agent you keep denying loses auto-approval', () => {
+  const base = { agentId: 'followup-agent', kind: 'telegram_message' as const, payload: { to: 'omar', text: 'hi' }, findings: [], spentToday: 0, recipientKnown: true }
+  assert.equal(evaluate({ ...base, agentDenials: { denied: 1, decided: 4 } }, DEFAULT_RULES).verdict, 'auto')
+  const r = evaluate({ ...base, agentDenials: { denied: 3, decided: 4 } }, DEFAULT_RULES)
+  assert.equal(r.verdict, 'ask')
+  assert.ok(r.reasons.includes('You often deny this agent'))
+})
+
+test('meeting mode: during a meeting only held cards reach the lens', async () => {
+  const { buildView } = await import('../src/view.ts')
+  const { q } = setup()
+  await q.submit({ agentId: 'calendar-agent', kind: 'calendar_change', title: 'Move kickoff', payload: { eventTitle: 'k', change: 'fri', attendees: 5 } })
+  const t = new Date('2026-11-28T10:00:00').getTime()
+  const meeting = { title: 'Acme renewal', start: t - 60_000, end: t + 60_000, attendees: [] }
+  assert.equal(buildView(q, meeting, true, null, null, t, true).screen, 'home')
+  assert.match(buildView(q, meeting, true, null, null, t, true).body, /1 request wait until the meeting ends/)
+  assert.equal(buildView(q, meeting, true, null, null, t, false).screen, 'card')
+  await q.submit({ agentId: 'invoice-agent', kind: 'ton_transfer', title: 'Poisoned', payload: { to: 'omar', address: ATTACKER, amount: 1 } })
+  assert.equal(buildView(q, meeting, true, null, null, t, true).card?.hold, true)
+})

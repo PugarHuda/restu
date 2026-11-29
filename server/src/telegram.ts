@@ -190,6 +190,19 @@ export function createTelegram(d: TelegramDeps) {
       await send(c.chatId, `You are now the co-signer for Restu payments above ${d.db.rules().cosignOver} GRAM. You will get an Approve / Refuse card when one needs you.`)
       return send(chatId, `Two-person rule on: transfers above ${d.db.rules().cosignOver} GRAM also need @${c.username}.`)
     }
+    const mm = text.match(/^\/meetingmode\s+(on|off)/)
+    if (mm) { d.db.set('meeting_mode', mm[1]); d.db.audit('meeting-mode', null, null, mm[1]); return send(chatId, `Meeting mode ${mm[1]}: ${mm[1] === 'on' ? 'during a meeting only held payments reach your lens; the rest wait until it ends.' : 'every request reaches your lens right away.'}`) }
+    if (text.startsWith('/digest')) {
+      const t = d.queue().today()
+      const audit = d.db.auditList(200).filter(a => a.at >= new Date().setHours(0, 0, 0, 0))
+      const asks = audit.filter(a => a.event === 'ask').length
+      return send(chatId, `Restu today
+● ${t.auto} ran on their own
+▲ ${t.approved} approved by you · ${t.denied} denied
+■ ${t.blocked} suspicious payment${t.blocked === 1 ? '' : 's'} stopped
+${t.needYou} still waiting · ${asks} numbers asked mid-meeting
+That is ${t.auto} interruptions you did not have.`)
+    }
     if (text.startsWith('/nocosigner')) { d.db.set('cosigner', ''); d.db.audit('cosigner-removed', null, null, ''); return send(chatId, 'Two-person rule off.') }
     const blk = text.match(/^\/(un)?block\s+(\S+)/)
     if (blk) {
@@ -213,7 +226,7 @@ export function createTelegram(d: TelegramDeps) {
     }
     if (text.startsWith('/demo') && d.onDemo) return send(chatId, await d.onDemo())
     if (text.startsWith('/start') || text.startsWith('/help')) {
-      return send(chatId, 'Restu commands:\n/audit · last actions\n/rules · current policy\n/setrule autoTransferMax 10\n/setrule cosignOver 1\n/setbudget invoice-agent 5\n/cosigner @user · two-person rule\n/nocosigner\n/block ADDRESS · scam blocklist (/unblock)\n/verify @user ADDRESS\n/contacts\n/demo · seed the Acme demo')
+      return send(chatId, 'Restu commands:\n/audit · last actions\n/rules · current policy\n/setrule autoTransferMax 10\n/setrule cosignOver 1\n/setbudget invoice-agent 5\n/cosigner @user · two-person rule\n/nocosigner\n/block ADDRESS · scam blocklist (/unblock)\n/meetingmode on|off\n/digest · today in one message\n/verify @user ADDRESS\n/contacts\n/demo · seed the Acme demo')
     }
   }
 

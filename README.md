@@ -2,6 +2,8 @@
 
 # Restu
 
+[![ci](https://github.com/PugarHuda/restu/actions/workflows/ci.yml/badge.svg)](https://github.com/PugarHuda/restu/actions/workflows/ci.yml) · **Judges: [test it in 2 minutes](JUDGES.md)**
+
 **Your agents ask. Your glasses decide.**
 
 Restu is an approval layer for AI agents, messages and payments, worn on **Even Realities G2**.
@@ -48,6 +50,8 @@ Everything in the video is real: screenshots from the official Even Hub simulato
 | **Intents bound to what you saw** | Approving sends back an HMAC intent tied to the exact payload version, single-use, 5-minute TTL. An agent cannot swap the amount or recipient after the card was shown. A spoken correction can change the amount or text, never the address. |
 | **On-chain reputation** | Every destination is looked up on tonapi (TON testnet): an address flagged as a scam is held; a never-used account is noted on the card. Fails open, so a slow API never blocks a decision. |
 | **Non-custodial mode** (`TON_EXECUTION=owner`) | Restu holds no wallet: after the tap on G2, the owner gets a Telegram button that opens their own wallet (Tonkeeper) with the transfer prefilled, signs there, and Restu confirms the exact amount + comment on-chain. The organizers confirmed "tap on G2, then sign in the wallet" counts as a one-tap confirm. |
+| **Meeting mode** | While a calendar meeting is running, only HELD payments interrupt the lens; everything else waits and the home screen says how many (`/meetingmode on|off`). |
+| **Agent reputation** | An agent you keep denying (3+ denials, over half its decisions in 7 days) loses its auto-approvals and always asks. |
 | **Two-person rule** | Transfers above `cosignOver` (default 1 GRAM) need a second human after the wearer: the co-signer gets a Telegram card (Co-sign / Refuse), bound to the payload version. `/cosigner @user`. |
 | **Agent budgets + scam blocklist** | Each agent has a daily GRAM budget (`/setbudget invoice-agent 5`); over budget the policy asks. Addresses reported with `/block` are always held. |
 | **Nod to approve** (experimental, opt-in) | With the toggle on, the G2 IMU streams and a head nod approves a normal card like a tap; held payments never approve this way, and the undo window still applies. |
@@ -100,7 +104,7 @@ Requirements: Node 22.13+.
 cd server
 npm install
 cp .env.example .env         # DEMO_MODE=1 works with no keys at all
-npm test                     # 31 tests: policy, scam checks, intents, queue, co-sign, budgets, blocklist, pairing, ASK, ICS
+npm test                     # 33 tests: policy, scam checks, intents, queue, co-sign, budgets, blocklist, pairing, ASK, ICS
 npm run eval                 # anti-scam evaluation → docs/scam-eval.md
 npm start                    # http://localhost:8787
 
@@ -136,7 +140,7 @@ curl -X POST localhost:8787/v1/requests -H "authorization: Bearer <agent key>" -
 
 ### Telegram commands (owner)
 
-`/audit` · `/rules` · `/setrule autoTransferMax 10` · `/setrule cosignOver 1` · `/setbudget invoice-agent 5` · `/cosigner @user` · `/nocosigner` · `/block ADDRESS` · `/unblock ADDRESS` · `/verify @user ADDRESS` · `/contacts` · `/demo`
+`/digest` · `/meetingmode on|off` · `/audit` · `/rules` · `/setrule autoTransferMax 10` · `/setrule cosignOver 1` · `/setbudget invoice-agent 5` · `/cosigner @user` · `/nocosigner` · `/block ADDRESS` · `/unblock ADDRESS` · `/verify @user ADDRESS` · `/contacts` · `/demo`
 
 ## Safety and the hackathon rules
 

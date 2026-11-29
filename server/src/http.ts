@@ -25,6 +25,9 @@ export interface HttpDeps {
 const toasts = new Map<string, { text: string; until: number }>()
 const toast = (device: string, text: string) => toasts.set(device, { text, until: Date.now() + 9000 })
 
+// Meeting mode defaults on only with a real calendar; the demo meeting is always "now".
+const meetingModeOn = (v: string | null) => (v ? v === 'on' : Boolean(process.env.CALENDAR_ICS_URL))
+
 const KINDS: ActionKind[] = ['telegram_message', 'ton_transfer', 'calendar_change', 'generic']
 
 // Auth is a header token (x-device / Bearer), never a cookie, so a permissive origin
@@ -106,7 +109,7 @@ export function createHttp(d: HttpDeps) {
       const paired = device.chatId !== null
 
       if (path === '/v1/glass/state') {
-        const view: GlassView = buildView(d.queue, paired ? await d.meeting() : null, paired, device.code, d.botName())
+        const view: GlassView = buildView(d.queue, paired ? await d.meeting() : null, paired, device.code, d.botName(), Date.now(), meetingModeOn(d.db.get('meeting_mode')))
         const t = toasts.get(device.token)
         if (t && t.until > Date.now()) view.toast = t.text
         return send(res, 200, view)

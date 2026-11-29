@@ -73,9 +73,16 @@ export function createQueue(d: QueueDeps) {
       agentId: r.agentId, kind: r.kind, payload: r.payload, findings,
       spentToday: d.db.spentSince(startOfDay()), recipientKnown,
       agentSpentToday: agentSpentToday(r),
+      agentDenials: agentDenials(r.agentId),
     }, d.db.rules())
     Object.assign(r, { findings, verdict: res.verdict, risk: res.risk, reasons: res.reasons })
     if (res.verdict === 'hold') r.wasHeld = true
+  }
+
+  // How the wearer answered this agent's requests over the last 7 days.
+  function agentDenials(agentId: string) {
+    const rs = d.db.requestsSince(now() - 7 * 24 * 3600_000).filter(x => x.agentId === agentId && x.verdict !== 'auto')
+    return { denied: rs.filter(x => x.status === 'denied').length, decided: rs.filter(x => ['denied', 'done', 'scheduled', 'undone', 'cosign'].includes(x.status)).length }
   }
 
   // GRAM this agent already committed today (sent, sending, or waiting for a co-signer).
