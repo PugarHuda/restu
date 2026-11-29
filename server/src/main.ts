@@ -104,6 +104,13 @@ if (tg) {
 
 setInterval(() => { queue.tick().catch(e => console.error('[tick]', e)) }, 1000)
 
+// Free Render instances sleep after 15 idle minutes, which also stops the Telegram bot.
+// A request to our own public URL counts as traffic, so ping it every 10 minutes.
+// ponytail: self-ping; on a paid instance or another host this is a no-op (no RENDER_EXTERNAL_URL).
+if (env.RENDER_EXTERNAL_URL) {
+  setInterval(() => { fetch(`${env.RENDER_EXTERNAL_URL}/health`).catch(() => {}) }, 10 * 60_000)
+}
+
 const port = Number(env.PORT ?? 8787)
 // Self-pairing (no Telegram) is a local simulator convenience only: never with a funded
 // wallet, and only on loopback so nobody else on the network can grab a device token.
